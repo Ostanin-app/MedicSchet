@@ -303,9 +303,14 @@ function graceRiskLabel(score) {
 }
 
 // ===================================================
-//  GRACE 2.0
+//  GRACE 1.0 — госпитальная летальность (логистическая модель Granger 2003)
 // ===================================================
-function calcGRACE2_6month(age, hr, sbp, creatUmol, killip, arrest, stDeviation, enzymes) {
+// logit(p) = −7.7035 + 0.0531·возраст + 0.0087·ЧСС − 0.0168·САД
+//            + 0.1823·Cr(мг/дл) + 0.6931·Killip(1–4)
+//            + 1.4586·остановка сердца + 0.8755·СТ-девиация + 0.4700·повышенные маркеры
+function calcGRACEInHospitalPct(age, hr, sbp, creatUmol, killip, arrest, stDeviation, enzymes) {
+  var k = parseInt(killip, 10);
+  if (!(k >= 1 && k <= 4)) k = 1;
   var crMg = creatUmol / 88.4;
 
   var xb = -7.7035
@@ -313,13 +318,111 @@ function calcGRACE2_6month(age, hr, sbp, creatUmol, killip, arrest, stDeviation,
            + (0.0087 * hr)
            - (0.0168 * sbp)
            + (0.1823 * crMg)
-           + (0.6931 * killip)
+           + (0.6931 * k)
            + (1.4586 * (arrest ? 1 : 0))
-           + (0.4700 * (stDeviation ? 1 : 0))
-           + (0.8755 * (enzymes ? 1 : 0));
+           + (0.8755 * (stDeviation ? 1 : 0))
+           + (0.4700 * (enzymes ? 1 : 0));
 
   var risk = Math.exp(xb) / (1 + Math.exp(xb)) * 100;
-  return Math.round(risk * 10) / 10;
+  return isFinite(risk) ? risk : null;
+}
+
+// ===================================================
+//  GRACE 2.0 (балльная система, MDCalc / Fox 2014)
+// ===================================================
+function calcGRACE2(age, hr, sbp, creatUmol, killip, arrest, stDeviation, enzymes) {
+  var crMg = creatUmol / 88.4;
+
+  // 1. Возраст (баллы)
+  var ageFactor;
+  if (age < 35) ageFactor = 0;
+  else if (age < 45) ageFactor = (age - 35) * 1.8;
+  else if (age < 55) ageFactor = 18 + ((age - 45) * 1.8);
+  else if (age < 65) ageFactor = 36 + ((age - 55) * 1.8);
+  else if (age < 75) ageFactor = 54 + ((age - 65) * 1.9);
+  else if (age < 85) ageFactor = 73 + ((age - 75) * 1.8);
+  else if (age < 90) ageFactor = 91 + ((age - 85) * 1.8);
+  else ageFactor = 100;
+
+  // 2. ЧСС
+  var hrFactor;
+  if (hr < 70) hrFactor = 0;
+  else if (hr < 80) hrFactor = (hr - 70) * 0.3;
+  else if (hr < 90) hrFactor = 3 + ((hr - 80) * 0.2);
+  else if (hr < 100) hrFactor = 5 + ((hr - 90) * 0.3);
+  else if (hr < 110) hrFactor = 8 + ((hr - 100) * 0.2);
+  else if (hr < 150) hrFactor = 10 + ((hr - 110) * 0.3);
+  else if (hr < 200) hrFactor = 22 + ((hr - 150) * 0.3);
+  else hrFactor = 34;
+
+  // 3. САД
+  var sbpFactor;
+  if (sbp < 80) sbpFactor = 40;
+  else if (sbp < 100) sbpFactor = 40 - ((sbp - 80) * 0.3);
+  else if (sbp < 110) sbpFactor = 34 - ((sbp - 100) * 0.3);
+  else if (sbp < 120) sbpFactor = 31 - ((sbp - 110) * 0.4);
+  else if (sbp < 130) sbpFactor = 27 - ((sbp - 120) * 0.3);
+  else if (sbp < 140) sbpFactor = 24 - ((sbp - 130) * 0.3);
+  else if (sbp < 150) sbpFactor = 20 - ((sbp - 140) * 0.4);
+  else if (sbp < 160) sbpFactor = 17 - ((sbp - 150) * 0.3);
+  else if (sbp < 180) sbpFactor = 14 - ((sbp - 160) * 0.3);
+  else if (sbp < 200) sbpFactor = 8 - ((sbp - 180) * 0.4);
+  else sbpFactor = 0;
+
+  // 4. Креатинин (мг/дл)
+  var crFactor;
+  if (crMg < 0.2) crFactor = crMg * 5;
+  else if (crMg < 0.4) crFactor = 1 + ((crMg - 0.2) * 10);
+  else if (crMg < 0.6) crFactor = 3 + ((crMg - 0.4) * 5);
+  else if (crMg < 0.8) crFactor = 4 + ((crMg - 0.6) * 10);
+  else if (crMg < 1.0) crFactor = 6 + ((crMg - 0.8) * 5);
+  else if (crMg < 1.2) crFactor = 7 + ((crMg - 1.0) * 5);
+  else if (crMg < 1.4) crFactor = 8 + ((crMg - 1.2) * 10);
+  else if (crMg < 1.6) crFactor = 10 + ((crMg - 1.4) * 5);
+  else if (crMg < 1.8) crFactor = 11 + ((crMg - 1.6) * 10);
+  else if (crMg < 2.0) crFactor = 13 + ((crMg - 1.8) * 5);
+  else if (crMg < 3.0) crFactor = 14 + ((crMg - 2.0) * 7);
+  else if (crMg < 4.0) crFactor = 21 + ((crMg - 3.0) * 7);
+  else crFactor = 28;
+
+  // 5. Класс Killip + бинарные факторы
+  var killipPts = [0, 0, 15, 29, 44];
+  var score = ageFactor + hrFactor + sbpFactor + crFactor + (killipPts[parseInt(killip)] || 0);
+  if (arrest) score += 30;
+  if (stDeviation) score += 17;
+  if (enzymes) score += 13;
+
+  return Math.round(score);
+}
+
+// 6-месячная летальность (от поступления) по полосам баллов GRACE 2.0 —
+// таблица интерпретации MDCalc (Fox 2006 BMJ / Fox 2014 BMJ Open)
+var grace2Bands = [
+  [0,   87,  '0–2%'],
+  [88,  128, '3–10%'],
+  [129, 149, '10–20%'],
+  [150, 173, '20–30%'],
+  [174, 182, '40%'],
+  [183, 190, '50%'],
+  [191, 199, '60%'],
+  [200, 207, '70%'],
+  [208, 218, '80%'],
+  [219, 284, '90%'],
+  [285, 306, '99%']
+];
+function calcGRACE2RiskBand(score) {
+  for (var i = 0; i < grace2Bands.length; i++) {
+    if (score >= grace2Bands[i][0] && score <= grace2Bands[i][1]) return grace2Bands[i][2];
+  }
+  if (score < grace2Bands[0][0]) return grace2Bands[0][2];
+  return grace2Bands[grace2Bands.length - 1][2];
+}
+function grace2Category(score) {
+  if (score <= 87) return 'Низкий';
+  if (score <= 128) return 'Средний';
+  if (score <= 173) return 'Высокий';
+  if (score <= 218) return 'Очень высокий';
+  return 'Крайне высокий';
 }
 
 // ===================================================
@@ -2221,19 +2324,44 @@ function calculate() {
     var gScore     = calcGRACE(age, hr, sbp, creat, killip, arrest, stDev, enzymes);
     var gRisk      = graceRisk(gScore);
     var gLabel     = graceRiskLabel(gScore);
-    var grace2_6m  = calcGRACE2_6month(age, hr, sbp, creat, killip, arrest, stDev, enzymes);
+    var grace2     = calcGRACE2(age, hr, sbp, creat, killip, arrest, stDev, enzymes);
+    var inhospPct  = calcGRACEInHospitalPct(age, hr, sbp, creat, killip, arrest, stDev, enzymes);
 
     var rkoRiskText = '';
     if (gScore <= 108)      rkoRiskText = 'низкий (≤108 баллов)';
     else if (gScore <= 140) rkoRiskText = 'умеренный (109–140 баллов)';
     else                    rkoRiskText = 'высокий (≥141 балл)';
 
+    var graceTipTs = Date.now();
+    var graceInhospTipId = 'grace_inhosp_tip_' + graceTipTs;
+    var grace6mTipId = 'grace_6m_tip_' + graceTipTs;
+    var GRACE_INHOSP_TIP =
+      'Госпитальная летальность — вероятность смерти в стационаре по логистической модели GRACE (Granger 2003).\n\n' +
+      'Источник: Granger CB et al. Predictors of hospital mortality in the global registry of acute coronary events. ' +
+      'Arch Intern Med. 2003;163(19):2345–2353. doi:10.1001/archinte.163.19.2345\n' +
+      'Коэффициенты модели: Rev Cardiovasc Med. 2023;24(12). doi:10.31083/j.rcm2412356 (Supplement Table S3)';
+    var GRACE_6M_TIP =
+      '6-месячная летальность — риск смерти от поступления до 6 месяцев по сумме баллов GRACE 2.0 ' +
+      '(обновлённая нелинейная модель Fox 2014). Проценты — полоса таблицы интерпретации MDCalc ' +
+      '(11 градаций: от 0–87 баллов → 0–2% до ≥285 баллов → 99%).\n\n' +
+      'Источники: Fox KAA et al. BMJ. 2006;333(7578):1091. doi:10.1136/bmj.38985.646481.55 (6-месячная модель); ' +
+      'Fox KAA et al. BMJ Open. 2014;4(2):e004425. doi:10.1136/bmjopen-2013-004425 (GRACE 2.0).\n' +
+      'Таблица полос: MDCalc — www.mdcalc.com/calc/1099/grace-acs-risk-and-mortality-calculator';
+
     var graceDetails =
       '<div style="margin-bottom:6px;font-size:13px;">' +
-        '<span style="font-weight:600;">Риск смерти в стационаре (РКО):</span> ' + rkoRiskText +
+        '<span style="font-weight:600;">Категория риска по РКО (GRACE 1.0):</span> ' + rkoRiskText +
       '</div>' +
       '<div style="margin-bottom:6px;font-size:13px;">' +
-        '<span style="font-weight:600;">6‑месячная смертность (GRACE 2.0):</span> ' + grace2_6m.toFixed(1) + '%' +
+        '<span style="font-weight:600;">Госпитальная летальность (GRACE 1.0):</span> ' +
+        (inhospPct === null ? '—' : inhospPct.toFixed(1) + '%') +
+        '<span class="info-icon" id="' + graceInhospTipId + '" style="cursor:help;font-size:14px;opacity:0.6;vertical-align:middle;margin-left:5px;">ⓘ</span>' +
+      '</div>' +
+      '<div style="margin-bottom:6px;font-size:13px;">' +
+        '<span style="font-weight:600;">6-месячная летальность (GRACE 2.0):</span> ' +
+        calcGRACE2RiskBand(grace2) + ' — ' + grace2 + ' ' + pluralizeBalls(grace2) +
+        ' (' + grace2Category(grace2) + ')' +
+        '<span class="info-icon" id="' + grace6mTipId + '" style="cursor:help;font-size:14px;opacity:0.6;vertical-align:middle;margin-left:5px;">ⓘ</span>' +
       '</div>' +
       '<div style="margin-top:8px;font-size:12px;color:var(--text-2);">' +
         'ИИ калькулятор <a href="https://www.grace-3.com/" target="_blank" style="color:var(--primary);font-weight:600;text-decoration:none;">GRACE 3.0</a>' +
@@ -2253,11 +2381,20 @@ function calculate() {
       graceDetails,
       graceHint
     );
+    setTimeout(function() {
+      var tipInhosp = document.getElementById(graceInhospTipId);
+      if (tipInhosp) setupTooltipTrigger(tipInhosp, GRACE_INHOSP_TIP);
+      var tip6m = document.getElementById(grace6mTipId);
+      if (tip6m) setupTooltipTrigger(tip6m, GRACE_6M_TIP);
+    }, 50);
 
     var rkoCategoryText = gScore <= 108 ? 'низкий' : gScore <= 140 ? 'умеренный' : 'высокий';
     var rkoThresholds = { 'низкий': '≤108 баллов', 'умеренный': '109–140 баллов', 'высокий': '≥141 балла' };
     copyLines.push('GRACE 1.0: ' + gScore + ' ' + pluralizeBalls(gScore) + ' — ' + rkoCategoryText +
-      ' риск по РКО (' + (rkoThresholds[rkoCategoryText] || '') + '). Риск 6-месячной летальности по GRACE 2.0: ' + grace2_6m.toFixed(1) + '%.');
+      ' риск по РКО (' + (rkoThresholds[rkoCategoryText] || '') + '). Госпитальная летальность (GRACE 1.0): ' +
+      (inhospPct === null ? '—' : inhospPct.toFixed(1) + '%') +
+      '. GRACE 2.0: ' + grace2 + ' ' + pluralizeBalls(grace2) + ' — 6-месячная летальность ' +
+      calcGRACE2RiskBand(grace2) + ' (' + grace2Category(grace2) + ').');
   }
 
   // --- CRUSADE ---
