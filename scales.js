@@ -744,6 +744,34 @@ function buildYearsAssessment(dDimer) {
 }
 
 // ===================================================
+//  РИСК РАННЕЙ СМЕРТИ (КР РФ «ТЭЛА» 2026, разд. 2.5.1, таблица 2; приложение Г8 BOVA)
+// ===================================================
+function calcBovaScore() {
+  var sbp = parseNum('sbp');
+  var hr = parseNum('hr');
+  var points = 0;
+  if (sbp !== null && sbp < 100) points += 2;
+  if (cb('risk_troponin')) points += 2;
+  if (cb('risk_rv')) points += 2;
+  if (hr !== null && hr >= 110) points += 1;
+  return points;
+}
+
+function bovaCategory(points) {
+  if (points <= 2) return { risk: 'low', label: 'низкий риск смерти' };
+  if (points <= 4) return { risk: 'moderate', label: 'промежуточно низкий риск смерти' };
+  return { risk: 'high', label: 'промежуточно высокий риск смерти, высокий риск гемодинамической декомпенсации' };
+}
+
+function telaUnstableList() {
+  var list = [];
+  if (cb('risk_arrest')) list.push('остановка кровообращения');
+  if (cb('risk_shock')) list.push('шок');
+  if (cb('risk_hypotension')) list.push('персистирующая гипотония');
+  return list;
+}
+
+// ===================================================
 //  ДИНАМИЧЕСКОЕ СКРЫТИЕ ПОЛЕЙ
 // ===================================================
 function updateFieldVisibility() {
@@ -812,6 +840,9 @@ function updateFieldVisibility() {
   setVisible('field-hct',      needHCT);
   setVisible('field-plt',      needPLT);
   setVisible('field-dimer',    needDimer);
+  // Блок «Риск ранней смерти при ТЭЛА» — при любой активной шкале ТЭЛА
+  var telaRiskBlock = document.getElementById('block_telarisk');
+  if (telaRiskBlock) telaRiskBlock.classList.toggle('hidden', !(active.pesi || active.wells || active.geneva));
 
   setVisible('field-dm',       needDM);
   setVisible('field-hf',       needHF);
@@ -2770,6 +2801,109 @@ function calculate() {
 
   if (telaDdimer) {
     copyLines.push('D-димер: ' + telaDdimer.copyText);
+  }
+
+  // --- РИСК РАННЕЙ СМЕРТИ (ТЭЛА) ---
+  if (isScaleActive('pesi') || isScaleActive('wells') || isScaleActive('geneva')) {
+    var riskUnstable = telaUnstableList();
+    var riskIsUnstable = riskUnstable.length > 0;
+    var riskRv = cb('risk_rv');
+    var riskTrop = cb('risk_troponin');
+    var riskPesiActive = isScaleActive('pesi');
+    var riskPesiElevated = false;
+    if (riskPesiActive) {
+      riskPesiElevated = (pesi.class === 'III' || pesi.class === 'IV' || pesi.class === 'V') || spesi.points >= 1;
+    }
+
+    var riskKey = '', riskMain = '', riskInterp = '', riskHint = '', riskColor = '';
+    if (riskIsUnstable) {
+      riskKey = 'high';
+      riskMain = 'Высокий риск';
+      riskColor = 'veryhigh';
+      riskInterp = 'риск ранней смерти по КР РФ «ТЭЛА» 2026 (разд. 2.5.1)';
+      riskHint = 'Согласно КР РФ «ТЭЛА» 2026 (разд. 2.5.1, таблица 3): нестабильность гемодинамики указывает на ТЭЛА высокого риска.';
+    } else if (!riskPesiActive) {
+      riskKey = 'unknown';
+      riskMain = 'Не определён';
+      riskColor = 'moderate';
+      riskInterp = 'Класс риска по таблице 2 определяется по PESI/sPESI — включите шкалу PESI / sPESI';
+    } else if (riskRv && riskTrop) {
+      riskKey = 'intermediate-high';
+      riskMain = 'Промежуточно-высокий риск';
+      riskColor = 'high';
+      riskInterp = 'риск ранней смерти по КР РФ «ТЭЛА» 2026 (разд. 2.5.1)';
+      riskHint = 'Согласно КР РФ «ТЭЛА» 2026 (разд. 2.5.1, таблица 2): промежуточно-высокий риск ранней смерти — дисфункция ПЖ по данным ЭхоКГ или КТ и повышенный уровень сердечного тропонина в крови.';
+    } else if (riskPesiElevated || riskRv || riskTrop) {
+      riskKey = 'intermediate-low';
+      riskMain = 'Промежуточно-низкий риск';
+      riskColor = 'moderate';
+      riskInterp = 'риск ранней смерти по КР РФ «ТЭЛА» 2026 (разд. 2.5.1)';
+      riskHint = 'Согласно КР РФ «ТЭЛА» 2026 (разд. 2.5.1, таблица 2): промежуточно-низкий риск ранней смерти — позитивен только один из показателей (дисфункция ПЖ или повышенный тропонин) либо оба негативны.';
+    } else {
+      riskKey = 'low';
+      riskMain = 'Низкий риск';
+      riskColor = 'low';
+      riskInterp = 'риск ранней смерти по КР РФ «ТЭЛА» 2026 (разд. 2.5.1)';
+      riskHint = 'Согласно КР РФ «ТЭЛА» 2026 (разд. 2.5.1, таблица 2): низкий риск ранней смерти — нет нестабильности гемодинамики, PESI класс I–II или 0 баллов по sPESI, нет дисфункции ПЖ и тропонин не повышен.';
+      if (!riskRv && !riskTrop) {
+        riskHint += ' Отсутствие критериев высокого риска PESI не даёт оснований для отказа от дальнейшего обследования, направленного на оценку функции ПЖ и, возможно, биомаркеров (КР РФ «ТЭЛА» 2026, разд. 2.5.1, комментарий).';
+      }
+    }
+
+    var riskDetails =
+      '<div style="margin-bottom:4px;font-size:13px;"><span style="font-weight:600;">Нестабильность гемодинамики:</span> ' +
+        (riskIsUnstable ? riskUnstable.join('; ') : 'нет') + '</div>' +
+      '<div style="margin-bottom:4px;font-size:13px;"><span style="font-weight:600;">Дисфункция ПЖ по ЭхоКГ/КТ:</span> ' +
+        (riskRv ? 'отмечена — согласно КР РФ «ТЭЛА» 2026 (разд. 2.5.1): дисфункция ПЖ по данным ЭхоКГ или КТ учитывается при определении риска ранней смерти (таблица 2).' : 'не отмечена') + '</div>' +
+      '<div style="margin-bottom:4px;font-size:13px;"><span style="font-weight:600;">Тропонин:</span> ' +
+        (riskTrop ? 'повышен — согласно КР РФ «ТЭЛА» 2026 (разд. 2.5.1): повышенный уровень сердечного тропонина в крови учитывается при определении риска ранней смерти (таблица 2).' : 'не повышен') + '</div>';
+
+    if (riskPesiActive) {
+      riskDetails += '<div style="margin-bottom:4px;font-size:13px;"><span style="font-weight:600;">PESI:</span> ' +
+        pesi.score + ' ' + pluralizeBalls(pesi.score) + ' (класс ' + pesi.class + '); ' +
+        '<span style="font-weight:600;">sPESI:</span> ' + spesi.points + ' ' + pluralizeBalls(spesi.points) + '</div>';
+    }
+
+    var bovaPoints = calcBovaScore();
+    var bovaCan = (sbp !== null && hr !== null);
+    if (riskIsUnstable) {
+      riskDetails += '<div style="font-size:13px;"><span style="font-weight:600;">BOVA:</span> не оценивается (нестабильность гемодинамики)</div>';
+    } else if (bovaCan) {
+      var bovaCat = bovaCategory(bovaPoints);
+      riskDetails += '<div style="font-size:13px;"><span style="font-weight:600;">BOVA:</span> ' +
+        bovaPoints + ' ' + pluralizeBalls(bovaPoints) + ' — ' + bovaCat.label +
+        (bovaPoints > 4 ? ' (&gt; 4 баллов)' : '') + '</div>';
+    } else {
+      riskDetails += '<div style="font-size:13px;"><span style="font-weight:600;">BOVA:</span> не рассчитан — введите САД и ЧСС</div>';
+    }
+
+    resultsHTML += '<div class="results-tela-row">' + makeResultCard(
+      'Риск ранней смерти (ТЭЛА)',
+      riskMain,
+      riskInterp,
+      riskColor,
+      riskDetails,
+      riskHint
+    ) + '</div>';
+
+    if (riskIsUnstable) {
+      copyLines.push('Риск ранней смерти: высокий — нестабильность гемодинамики (' + riskUnstable.join(', ') + ') (КР РФ «ТЭЛА» 2026, разд. 2.5.1, таблица 3).');
+    } else if (!riskPesiActive) {
+      copyLines.push('Риск ранней смерти: класс по таблице 2 не определён — включите шкалу PESI / sPESI (КР РФ «ТЭЛА» 2026, разд. 2.5.1, таблица 2).');
+    } else {
+      var riskWord = (riskKey === 'intermediate-high') ? 'промежуточно-высокий'
+        : (riskKey === 'intermediate-low') ? 'промежуточно-низкий' : 'низкий';
+      var riskDrivers = [];
+      if (riskRv) riskDrivers.push('дисфункция ПЖ по ЭхоКГ/КТ');
+      if (riskTrop) riskDrivers.push('тропонин повышен');
+      if (riskDrivers.length === 0 && riskPesiElevated) {
+        riskDrivers.push('PESI класс ' + pesi.class + ', sPESI ' + spesi.points + ' ' + pluralizeBalls(spesi.points));
+      }
+      copyLines.push('Риск ранней смерти: ' + riskWord + (riskDrivers.length ? ' — ' + riskDrivers.join(', ') : '') + ' (КР РФ «ТЭЛА» 2026, разд. 2.5.1, таблица 2).');
+    }
+    if (!riskIsUnstable && bovaCan) {
+      copyLines.push('BOVA: ' + bovaPoints + ' ' + pluralizeBalls(bovaPoints) + ' — ' + bovaCategory(bovaPoints).label + '.');
+    }
   }
 
   // --- PRECISE-DAPT ---

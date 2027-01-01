@@ -1110,6 +1110,66 @@
     </div>
   </div>
 
+  <!-- ===== РИСК РАННЕЙ СМЕРТИ (ТЭЛА) ===== -->
+  <div class="scale-block hidden" id="block_telarisk">
+    <div class="scale-block-header">🫁 Риск ранней смерти при ТЭЛА</div>
+    <div class="scale-block-body">
+
+      <div class="section-label">Нестабильность гемодинамики (таблица 3 КР)</div>
+      <div class="scale-cb-grid">
+
+        <label class="scale-cb-item">
+          <input type="checkbox" id="risk_arrest">
+          <span class="scale-cb-text">
+            Остановка кровообращения
+            <span class="scale-cb-hint">Необходимость сердечно-лёгочной реанимации</span>
+          </span>
+        </label>
+
+        <label class="scale-cb-item">
+          <input type="checkbox" id="risk_shock">
+          <span class="scale-cb-text">
+            <span>Шок <span class="info-icon" id="risk_tipShock" style="cursor:help;font-size:14px;opacity:.65;vertical-align:middle;">ⓘ</span></span>
+            <span class="scale-cb-hint">САД &lt;90 мм рт. ст. или потребность в вазопрессорах при САД ≥90 мм рт. ст. с признаками гипоперфузии</span>
+          </span>
+        </label>
+
+        <label class="scale-cb-item">
+          <input type="checkbox" id="risk_hypotension">
+          <span class="scale-cb-text">
+            <span>Персистирующая гипотония <span class="info-icon" id="risk_tipHypotension" style="cursor:help;font-size:14px;opacity:.65;vertical-align:middle;">ⓘ</span></span>
+            <span class="scale-cb-hint">САД &lt;90 мм рт. ст. или падение САД ≥40 мм рт. ст. на протяжении &gt;15 мин</span>
+          </span>
+        </label>
+
+      </div>
+
+      <div class="section-label">При сохранённой гемодинамике</div>
+      <div class="scale-cb-grid">
+
+        <label class="scale-cb-item">
+          <input type="checkbox" id="risk_rv">
+          <span class="scale-cb-text">
+            Дисфункция ПЖ по ЭхоКГ/КТ
+            <span class="scale-cb-hint">Наиболее валидированные признаки — ПЖ/ЛЖ &gt; 1,0 и TAPSE &lt; 16 мм</span>
+          </span>
+        </label>
+
+        <label class="scale-cb-item">
+          <input type="checkbox" id="risk_troponin">
+          <span class="scale-cb-text">
+            Тропонин повышен
+            <span class="scale-cb-hint">Повышение уровня сердечного тропонина (I или T) в крови</span>
+          </span>
+        </label>
+
+      </div>
+
+      <button type="button" class="tela-link-btn" id="risk_rvLink">Критерии дисфункции ПЖ по ЭхоКГ/КТ — нажмите, чтобы открыть</button>
+
+    </div>
+  </div>
+
   <!-- ===== СЕРДЕЧНО-СОСУДИСТЫЙ РИСК И ЛИПИДЫ (SCORE2) ===== -->
   <div class="scale-block" id="block_score2">
     <div class="scale-block-header">❤️ Сердечно-сосудистый риск и липиды (SCORE2) <span class="info-icon" id="score2HintIcon" style="cursor:help;font-size:16px;opacity:0.6;vertical-align:middle;">ⓘ</span></div>
@@ -1229,6 +1289,32 @@
 </div>
 
 <!-- Кастомный тултип -->
+<!-- ===== ТЭЛА: окно «Дисфункция ПЖ по ЭхоКГ/КТ» (КР РФ «ТЭЛА» 2026, разд. 2.4.3) ===== -->
+<div class="help-overlay" id="rvOverlay" style="display:none;">
+  <div class="help-modal" style="max-width:680px">
+    <div class="help-modal-header">
+      <span class="help-modal-title">Дисфункция ПЖ по ЭхоКГ/КТ</span>
+      <button type="button" class="help-close-btn" id="rvOverlayClose" title="Закрыть">✕</button>
+    </div>
+    <div class="help-modal-body" style="display:block;overflow:auto;padding:16px 20px;">
+      <div style="font-size:13px;line-height:1.6;margin-bottom:8px;">
+        <span style="font-weight:600;">К критериям перегрузки правых камер сердца</span> относятся (КР РФ «ТЭЛА» 2026, разд. 2.4.3, с. 17–18):
+      </div>
+      <ul style="font-size:13px;line-height:1.7;margin:0 0 10px 0;padding-left:20px;">
+        <li>соотношение ПЖ/ЛЖ &gt; 1,0;</li>
+        <li>D-образная деформация левого желудочка;</li>
+        <li>признак 60/60;</li>
+        <li>симптом МакКоннелла (McConnell);</li>
+        <li>TAPSE &lt; 16 мм;</li>
+        <li>TAVS’ &lt; 9,5 см/сек;</li>
+        <li>тромбы в правых полостях сердца.</li>
+      </ul>
+      <div style="font-size:13px;line-height:1.6;margin-bottom:8px;">Оценивать комплексно и соотносить с сопутствующей патологией больного. Наиболее валидированными и часто используемыми признаками являются соотношения ПЖ/ЛЖ &gt; 1,0 и TAPSE &lt; 16 мм.</div>
+      <div style="font-size:13px;line-height:1.6;margin-bottom:8px;">Отсутствие лёгочной гипертензии и дисфункции правого желудочка не исключают наличия ТЭЛА. При артериальной гипотензии или шоке отсутствие перегрузки или дисфункции правого желудочка позволяет практически исключить ТЭЛА.</div>
+    </div>
+  </div>
+</div>
+
 <div id="customTooltip"></div>
 
 <!-- Плавающая кнопка "Рассчитать шкалы" -->
@@ -1281,5 +1367,49 @@
 <script src="scales.js"></script>
 <script src="analysis.js"></script>
 <script src="help.js"></script>
+<script>
+/* ===== ТЭЛА: блок «Риск ранней смерти» — подсказки таблицы 3 и окно критериев ПЖ ===== */
+(function () {
+  if (typeof window.setupTooltipTrigger === 'function') {
+    var TIPS = {
+      risk_tipShock: 'Шок (КР РФ «ТЭЛА» 2026, таблица 3): САД < 90 мм рт. ст. или потребность в вазопрессорах (адренергические, дофаминергические средства) при САД ≥ 90 мм рт. ст. несмотря на адекватную гидратацию в сочетании с признаками гипоперфузии (нарушение сознания, олиго/анурия, повышение лактата и т. п.).',
+      risk_tipHypotension: 'Персистирующая гипотония (КР РФ «ТЭЛА» 2026, таблица 3): САД < 90 мм рт. ст. или падение САД ≥ 40 мм рт. ст. на протяжении > 15 мин, не вызванное аритмией, гиповолемией или сепсисом.'
+    };
+    Object.keys(TIPS).forEach(function (id) {
+      var el = document.getElementById(id);
+      if (el) window.setupTooltipTrigger(el, TIPS[id]);
+    });
+  }
+
+  // Клик по ⓘ внутри чекбокса не должен переключать сам чекбокс
+  document.addEventListener('click', function (e) {
+    if (e.target.closest('.scale-cb-item .info-icon')) {
+      e.preventDefault();
+      e.stopPropagation();
+    }
+  });
+
+  // Окно «Критерии дисфункции ПЖ по ЭхоКГ/КТ»
+  var overlay = document.getElementById('rvOverlay');
+  var rvLink = document.getElementById('risk_rvLink');
+  var closeBtn = document.getElementById('rvOverlayClose');
+  function openRv() {
+    if (!overlay) return;
+    overlay.style.display = 'flex';
+    setTimeout(function () { overlay.classList.add('visible'); }, 30);
+  }
+  function closeRv() {
+    if (!overlay) return;
+    overlay.classList.remove('visible');
+    setTimeout(function () { overlay.style.display = 'none'; }, 300);
+  }
+  if (rvLink) rvLink.addEventListener('click', openRv);
+  if (closeBtn) closeBtn.addEventListener('click', closeRv);
+  if (overlay) overlay.addEventListener('click', function (e) { if (e.target === overlay) closeRv(); });
+  document.addEventListener('keydown', function (e) {
+    if (e.key === 'Escape' && overlay && overlay.style.display === 'flex') closeRv();
+  });
+})();
+</script>
 </body>
 </html>

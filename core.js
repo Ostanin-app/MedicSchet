@@ -64,6 +64,7 @@ function saveUndoState() {
     'geneva_age','geneva_prev_dvt','geneva_surgery','geneva_cancer',
     'geneva_leg_pain','geneva_hemoptysis','geneva_hr75','geneva_hr95',
     'geneva_dvt_signs',
+    'risk_arrest','risk_shock','risk_hypotension','risk_rv','risk_troponin',
     'precise_bleed',
     'score2_2events','dm_age20'
   ];
@@ -166,6 +167,7 @@ function performUndo() {
     'geneva_age','geneva_prev_dvt','geneva_surgery','geneva_cancer',
     'geneva_leg_pain','geneva_hemoptysis','geneva_hr75','geneva_hr95',
     'geneva_dvt_signs',
+    'risk_arrest','risk_shock','risk_hypotension','risk_rv','risk_troponin',
     'precise_bleed',
     'score2_2events','dm_age20'
   ];
@@ -293,6 +295,7 @@ function initUndoTracking() {
     'geneva_age','geneva_prev_dvt','geneva_surgery','geneva_cancer',
     'geneva_leg_pain','geneva_hemoptysis','geneva_hr75','geneva_hr95',
     'geneva_dvt_signs',
+    'risk_arrest','risk_shock','risk_hypotension','risk_rv','risk_troponin',
     'precise_bleed',
     'score2_2events','dm_age20'
   ];
@@ -570,6 +573,7 @@ function resetAllFields() {
     'geneva_age','geneva_prev_dvt','geneva_surgery','geneva_cancer',
     'geneva_leg_pain','geneva_hemoptysis','geneva_hr75','geneva_hr95',
     'geneva_dvt_signs',
+    'risk_arrest','risk_shock','risk_hypotension','risk_rv','risk_troponin',
     'precise_bleed',
     'score2_2events','dm_age20'
   ];
