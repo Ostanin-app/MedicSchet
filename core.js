@@ -17,7 +17,7 @@ function saveUndoState() {
   var state = {};
 
   var inputIds = [
-    'age','height','weight','sbp','hr','creatinine','hb','hct','plt','wbc',
+    'age','height','weight','sbp','hr','creatinine','hb','hct','plt','wbc','d_dimer',
     'pesi_rr','pesi_temp','pesi_spo2','emrPaste','ck_total','ck_mb',
     'na_measured','glucose','potassium','magnesium','smoking','tchol','hdl','tg','ldl','hba1c','dm_age'
   ];
@@ -529,7 +529,7 @@ function initModeSwitch() {
 //  ДЕМОНСТРАЦИОННЫЕ СЦЕНАРИИ
 // ===================================================
 function resetAllFields() {
-  var inputIds = ['age','height','weight','sbp','hr','creatinine','hb','hct','plt','wbc',
+  var inputIds = ['age','height','weight','sbp','hr','creatinine','hb','hct','plt','wbc','d_dimer',
     'pesi_rr','pesi_temp','pesi_spo2','ck_total','ck_mb','na_measured','glucose','potassium','magnesium','smoking','tchol','hdl','tg','ldl','hba1c','dm_age'];
   inputIds.forEach(function(id) {
     var el = document.getElementById(id);
@@ -664,6 +664,7 @@ function fillDemo(scenario) {
     document.getElementById('pesi_rr').value = 26;
     document.getElementById('pesi_temp').value = '36.7';
     document.getElementById('pesi_spo2').value = 88;
+    document.getElementById('creatinine').value = 92;
     document.getElementById('hb').value = 140;
     document.getElementById('plt').value = 250;
     document.getElementById('cb_hf').checked = true;
@@ -672,6 +673,84 @@ function fillDemo(scenario) {
     document.getElementById('wells_alt_diag').checked = true;
     document.getElementById('wells_prev_dvt').checked = true;
     document.getElementById('geneva_leg_pain').checked = true;
+    toggleGroup('pe');
+  } else if (scenario === 'pe_ddimer_low') {
+    // Возраст 72 → порог 0,72; D-димер 0,45 ниже → ТЭЛА можно исключить (и по YEARS)
+    document.getElementById('age').value = 72;
+    document.getElementById('sex').value = 'f';
+    document.getElementById('height').value = 165;
+    document.getElementById('weight').value = 70;
+    document.getElementById('sbp').value = 125;
+    document.getElementById('hr').value = 86;
+    document.getElementById('pesi_rr').value = 18;
+    document.getElementById('pesi_temp').value = '36.8';
+    document.getElementById('pesi_spo2').value = 96;
+    document.getElementById('creatinine').value = 75;
+    document.getElementById('d_dimer').value = '0.45';
+    document.getElementById('wells_immob').checked = true;
+    toggleGroup('pe');
+  } else if (scenario === 'pe_ddimer_high') {
+    // Возраст 66 → порог 0,66; D-димер 0,80 выше → ТЭЛА исключить нельзя, показана КТ-АПГ
+    document.getElementById('age').value = 66;
+    document.getElementById('sex').value = 'm';
+    document.getElementById('height').value = 178;
+    document.getElementById('weight').value = 88;
+    document.getElementById('sbp').value = 130;
+    document.getElementById('hr').value = 72;
+    document.getElementById('pesi_rr').value = 18;
+    document.getElementById('pesi_temp').value = '36.7';
+    document.getElementById('pesi_spo2').value = 96;
+    document.getElementById('creatinine').value = 95;
+    document.getElementById('d_dimer').value = '0.8';
+    document.getElementById('wells_hemoptysis').checked = true;
+    document.getElementById('geneva_hemoptysis').checked = true;
+    toggleGroup('pe');
+  } else if (scenario === 'pe_high_prob') {
+    // Высокая/вероятная вероятность: D-димер не используется для исключения (ЕОК III A)
+    document.getElementById('age').value = 58;
+    document.getElementById('sex').value = 'm';
+    document.getElementById('height').value = 180;
+    document.getElementById('weight').value = 85;
+    document.getElementById('sbp').value = 110;
+    document.getElementById('hr').value = 108;
+    document.getElementById('pesi_rr').value = 24;
+    document.getElementById('pesi_temp').value = '37.0';
+    document.getElementById('pesi_spo2').value = 92;
+    document.getElementById('creatinine').value = 90;
+    document.getElementById('d_dimer').value = '0.35';
+    document.getElementById('wells_dvt_signs').checked = true;
+    document.getElementById('wells_alt_diag').checked = true;
+    document.getElementById('geneva_dvt_signs').checked = true;
+    document.getElementById('geneva_leg_pain').checked = true;
+    toggleGroup('pe');
+  } else if (scenario === 'pe_years') {
+    // 0 критериев YEARS → порог 1,0; D-димер 0,80 выше обычного порога 0,5, но ниже YEARS
+    document.getElementById('age').value = 45;
+    document.getElementById('sex').value = 'f';
+    document.getElementById('height').value = 164;
+    document.getElementById('weight').value = 62;
+    document.getElementById('sbp').value = 120;
+    document.getElementById('hr').value = 82;
+    document.getElementById('pesi_rr').value = 16;
+    document.getElementById('pesi_temp').value = '36.6';
+    document.getElementById('pesi_spo2').value = 97;
+    document.getElementById('creatinine').value = 70;
+    document.getElementById('d_dimer').value = '0.8';
+    document.getElementById('wells_immob').checked = true;
+    toggleGroup('pe');
+  } else if (scenario === 'pe_low_risk') {
+    // Низкий риск: молодой пациент, D-димер 0,30 ниже порога 0,5
+    document.getElementById('age').value = 38;
+    document.getElementById('sex').value = 'f';
+    document.getElementById('height').value = 168;
+    document.getElementById('weight').value = 58;
+    document.getElementById('sbp').value = 118;
+    document.getElementById('hr').value = 78;
+    document.getElementById('pesi_rr').value = 16;
+    document.getElementById('pesi_temp').value = '36.6';
+    document.getElementById('pesi_spo2').value = 98;
+    document.getElementById('creatinine').value = 65;
+    document.getElementById('d_dimer').value = '0.3';
     toggleGroup('pe');
   } else if (scenario === 'lipids') {
     document.getElementById('age').value = 55;

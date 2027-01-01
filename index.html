@@ -30,6 +30,11 @@
         <div class="demo-item" data-demo="acs">ОКС</div>
         <div class="demo-item" data-demo="afib">ФП</div>
         <div class="demo-item" data-demo="pe">ТЭЛА</div>
+        <div class="demo-item" data-demo="pe_ddimer_low">ТЭЛА: D-димер ниже порога</div>
+        <div class="demo-item" data-demo="pe_ddimer_high">ТЭЛА: D-димер выше порога</div>
+        <div class="demo-item" data-demo="pe_high_prob">ТЭЛА: высокая вероятность</div>
+        <div class="demo-item" data-demo="pe_years">ТЭЛА: YEARS (0 критериев)</div>
+        <div class="demo-item" data-demo="pe_low_risk">ТЭЛА: низкий риск</div>
         <div class="demo-item" data-demo="lipids">Липиды: базовый SCORE2</div>
         <div class="demo-item" data-demo="lipids_dm">Липиды: СД 2 типа</div>
         <div class="demo-item" data-demo="lipids_mi">Липиды: после инфаркта</div>
@@ -250,6 +255,11 @@
         <div class="input-group field-plt">
           <label>Тромбоциты <span class="unit">×10⁹/л</span></label>
           <input type="text" id="plt" placeholder="200">
+        </div>
+
+        <div class="input-group field-dimer">
+          <label>D-димер <span class="unit">мкг FEU/мл</span></label>
+          <input type="text" id="d_dimer" placeholder="0,5">
         </div>
 
       </div>

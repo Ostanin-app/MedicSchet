@@ -603,14 +603,14 @@ function calcPESI() {
   if (alteredMental) score += 60;
   if (spo2 !== null && spo2 < 90) score += 20;
 
-  var classRisk = '', mortality = '';
-  if (score <= 65)        { classRisk = 'I (очень низкий)';   mortality = '0–1.6%'; }
-  else if (score <= 85)   { classRisk = 'II (низкий)';         mortality = '1.7–3.5%'; }
-  else if (score <= 105)  { classRisk = 'III (умеренный)';     mortality = '3.2–7.1%'; }
-  else if (score <= 125)  { classRisk = 'IV (высокий)';        mortality = '4.0–11.4%'; }
-  else                    { classRisk = 'V (очень высокий)';   mortality = '10.0–24.5%'; }
+  var classRisk = '', classWord = '', mortality = '';
+  if (score <= 65)        { classRisk = 'I';   classWord = 'очень низкий'; mortality = '0–1.6%'; }
+  else if (score <= 85)   { classRisk = 'II';  classWord = 'низкий';       mortality = '1.7–3.5%'; }
+  else if (score <= 105)  { classRisk = 'III'; classWord = 'умеренный';    mortality = '3.2–7.1%'; }
+  else if (score <= 125)  { classRisk = 'IV';  classWord = 'высокий';      mortality = '4.0–11.4%'; }
+  else                    { classRisk = 'V';   classWord = 'очень высокий'; mortality = '10.0–24.5%'; }
 
-  return { score: score, class: classRisk, mortality: mortality };
+  return { score: score, class: classRisk, classWord: classWord, mortality: mortality };
 }
 
 function calcSPESI() {
@@ -630,8 +630,8 @@ function calcSPESI() {
   if (sbp !== null && sbp < 100) points++;
   if (spo2 !== null && spo2 < 90) points++;
 
-  var risk = (points === 0) ? 'Низкий (0 баллов)' : 'Высокий (≥1 балла)';
-  var mortality30d = (points === 0) ? '~1.1%' : '~8.9%';
+  var risk = (points === 0) ? 'Низкий риск' : 'Высокий риск';
+  var mortality30d = (points === 0) ? '1,0%' : '10,9%';
   return { points: points, risk: risk, mortality: mortality30d };
 }
 
@@ -690,6 +690,60 @@ function genevaRisk2(score) {
 }
 
 // ===================================================
+//  D-ДИМЕР (КР РФ «ТЭЛА» 2026, разд. 2.3)
+// ===================================================
+function ddimerValueText(v) {
+  return String(v).replace('.', ',');
+}
+
+function ddimerAgeNote(age) {
+  if (age === null || age <= 50) return '';
+  var n10 = age % 10, n100 = age % 100;
+  var word = (n10 === 1 && n100 !== 11) ? 'год'
+    : (n10 >= 2 && n10 <= 4 && (n100 < 12 || n100 > 14)) ? 'года' : 'лет';
+  return ' (возраст ' + age + ' ' + word + ' × 10 нг/мл)';
+}
+
+function buildDDimerAssessment(riskWord, age, dDimer, isAlarm) {
+  var threshold = (age !== null && age > 50) ? age * 0.01 : 0.5;
+  var thresholdText = threshold.toFixed(2).replace('.', ',');
+  var ageNote = ddimerAgeNote(age);
+  var detailsLine =
+    '<div style="margin-top:4px;font-size:13px;">' +
+      '<span style="font-weight:600;">D-димер:</span> ' +
+      ddimerValueText(dDimer) + ' мкг FEU/мл, порог ' + thresholdText + ageNote +
+    '</div>';
+  var conclusion;
+  if (isAlarm) {
+    conclusion = 'Согласно КР РФ «ТЭЛА» 2026 (разд. 2.3, ЕОК III A): при высокой/вероятной клинической вероятности независимо от результата D-димера рекомендована КТ-ангиопульмонография.';
+  } else if (dDimer < threshold) {
+    conclusion = 'Согласно КР РФ «ТЭЛА» 2026 (разд. 2.3): на основании ' + riskWord + ' клинической вероятности и D-димера ниже порога ТЭЛА можно исключить.';
+  } else {
+    var levelText = (dDimer > threshold) ? 'выше порога' : 'равен порогу';
+    conclusion = 'Согласно КР РФ «ТЭЛА» 2026 (разд. 2.3): уровень D-димера ' + levelText + ', на основании этих данных ТЭЛА исключить нельзя (D-димер не подтверждает диагноз).';
+  }
+  return { threshold: threshold, thresholdText: thresholdText, ageNote: ageNote, detailsLine: detailsLine, hint: conclusion, conclusion: conclusion };
+}
+
+function buildYearsAssessment(dDimer) {
+  var criteria = 0;
+  if (cb('wells_dvt_signs'))  criteria++;
+  if (cb('wells_hemoptysis')) criteria++;
+  if (cb('wells_alt_diag'))   criteria++;
+  var threshold = (criteria === 0) ? 1.0 : 0.5;
+  var thresholdText = threshold.toFixed(2).replace('.', ',');
+  var below = dDimer < threshold;
+  var sentence = below
+    ? 'Согласно КР РФ «ТЭЛА» 2026 (разд. 2.3, ЕОК IIa B): по алгоритму YEARS (критериев ' + criteria + ' из 3, порог ' + thresholdText + ' мкг FEU/мл) на основании этих данных ТЭЛА можно исключить.'
+    : 'Согласно КР РФ «ТЭЛА» 2026 (разд. 2.3, ЕОК IIa B): по алгоритму YEARS (критериев ' + criteria + ' из 3, порог ' + thresholdText + ' мкг FEU/мл) ТЭЛА исключить нельзя.';
+  var detailsLine =
+    '<div style="margin-top:4px;font-size:13px;">' +
+      '<span style="font-weight:600;">YEARS:</span> ' + sentence +
+    '</div>';
+  return { criteria: criteria, threshold: threshold, below: below, detailsLine: detailsLine, sentence: sentence };
+}
+
+// ===================================================
 //  ДИНАМИЧЕСКОЕ СКРЫТИЕ ПОЛЕЙ
 // ===================================================
 function updateFieldVisibility() {
@@ -731,6 +785,7 @@ function updateFieldVisibility() {
   var needHB     = active.archbr || active.precise;
   var needHCT    = active.crusade;
   var needPLT    = active.archbr;
+  var needDimer  = active.pesi || active.wells || active.geneva;
 
   var needDM       = active.crusade || active.cha2ds2 || active.score2;
   var needHF       = active.crusade || active.cha2ds2 || active.caprini || active.pesi;
@@ -756,6 +811,7 @@ function updateFieldVisibility() {
   setVisible('field-hb',       needHB);
   setVisible('field-hct',      needHCT);
   setVisible('field-plt',      needPLT);
+  setVisible('field-dimer',    needDimer);
 
   setVisible('field-dm',       needDM);
   setVisible('field-hf',       needHF);
@@ -1992,6 +2048,7 @@ function calculate() {
   var hct    = parseNum('hct');
   var plt    = parseNum('plt');
   var wbc    = parseNum('wbc');
+  var dDimer = parseNum('d_dimer');
   var tchol  = parseNum('tchol');
   var hdl    = parseNum('hdl');
   var tg     = parseNum('tg');
@@ -2086,6 +2143,53 @@ function calculate() {
   var resultsHTML = '';
   var copyLines   = [];
   var egfr = null, cgCrcl = null;
+
+  // D-димер: общий вывод по активным шкалам (более высокая вероятность главнее)
+  var telaDdimer = null;
+  if (dDimer !== null && (isScaleActive('wells') || isScaleActive('geneva'))) {
+    var telaStates = [];
+    if (isScaleActive('wells')) {
+      var telaWScore = calcWells();
+      var telaW3 = wellsRisk3(telaWScore);
+      var telaW2 = wellsRisk2(telaWScore);
+      telaStates.push({ name: 'Wells', risk: telaW3.risk, isAlarm: (telaW3.risk === 'high' || telaW2.likely) });
+    }
+    if (isScaleActive('geneva')) {
+      var telaGScore = calcGeneva();
+      var telaG3 = genevaRisk3(telaGScore);
+      var telaG2 = genevaRisk2(telaGScore);
+      telaStates.push({ name: 'Geneva', risk: telaG3.risk, isAlarm: (telaG3.risk === 'high' || telaG2.likely) });
+    }
+    var telaAlarmStates = telaStates.filter(function(s) { return s.isAlarm; });
+    var telaAnyAlarm = telaAlarmStates.length > 0;
+    var telaDriver = telaAnyAlarm
+      ? (telaAlarmStates.filter(function(s) { return s.risk === 'high'; })[0] || telaAlarmStates[0])
+      : null;
+    var telaRiskWord = '';
+    if (!telaAnyAlarm) {
+      var telaRank = { low: 0, moderate: 1, high: 2 };
+      var telaMax = Math.max.apply(null, telaStates.map(function(s) { return telaRank[s.risk]; }));
+      var telaMin = Math.min.apply(null, telaStates.map(function(s) { return telaRank[s.risk]; }));
+      if (telaMax !== telaMin) telaRiskWord = 'низкой или умеренной';
+      else telaRiskWord = (telaMax === 0) ? 'низкой' : 'умеренной';
+    }
+    var telaDdBase = buildDDimerAssessment(telaRiskWord, age, dDimer, telaAnyAlarm);
+    telaDdimer = {
+      anyAlarm: telaAnyAlarm,
+      driver: telaDriver,
+      thresholdText: telaDdBase.thresholdText,
+      ageNote: telaDdBase.ageNote,
+      detailsLine: telaDdBase.detailsLine,
+      conclusion: telaDdBase.conclusion,
+      hintForScale: function(scaleName, ownIsAlarm) {
+        if (!telaAnyAlarm || ownIsAlarm) return telaDdBase.conclusion;
+        var why = (telaDriver && telaDriver.risk === 'high') ? 'высокая клиническая вероятность' : 'ТЭЛА вероятна';
+        return 'С учётом более высокой вероятности по шкале ' + (telaDriver ? telaDriver.name : '') +
+          ' (' + why + ') согласно КР РФ «ТЭЛА» 2026 (разд. 2.3, ЕОК III A) рекомендована КТ-ангиопульмонография.';
+      },
+      copyText: ddimerValueText(dDimer) + ' мкг FEU/мл, порог ' + telaDdBase.thresholdText + telaDdBase.ageNote + ' — ' + telaDdBase.conclusion
+    };
+  }
 
   if (isScaleActive('crusade') && !isScaleActive('cg') && age && weight && creat) {
     cgCrcl = calcCG(age, sex, weight, creat);
@@ -2508,31 +2612,33 @@ function calculate() {
   }
 
   // --- PESI / sPESI ---
+  // Карточки ТЭЛА собираются отдельно: PESI + sPESI в одной строке,
+  // Wells + Revised Geneva — следующей (см. .results-tela-row в styles.css).
+  var telaRow1HTML = '';
+  var telaRow2HTML = '';
   if (isScaleActive('pesi')) {
     var pesi  = calcPESI();
     var spesi = calcSPESI();
 
-    resultsHTML += makeResultCard(
-      'PESI (ТЭЛА)',
-      pesi.score + ' баллов (класс ' + pesi.class + ')',
-      '30‑дневная летальность: ' + pesi.mortality,
+    telaRow1HTML += makeResultCard(
+      'PESI',
+      pesi.score + ' ' + pluralizeBalls(pesi.score),
+      'Класс ' + pesi.class + ' (' + pesi.classWord + ' риск 30‑дневной смертности): ' + pesi.mortality,
       pesi.score <= 85 ? 'low' : (pesi.score <= 125 ? 'moderate' : 'high'),
-      'Полный PESI',
       ''
     );
 
     var spesiRiskClass = (spesi.points === 0) ? 'low' : (spesi.points === 1 ? 'moderate' : 'high');
-    resultsHTML += makeResultCard(
+    telaRow1HTML += makeResultCard(
       'sPESI (упрощённый)',
-      spesi.points + ' балл(ов)',
-      spesi.risk + ' | 30‑дневная летальность ' + spesi.mortality,
+      spesi.points + ' ' + pluralizeBalls(spesi.points),
+      spesi.risk + ' 30‑дневной смертности: ' + spesi.mortality,
       spesiRiskClass,
-      'Упрощённая шкала',
-      (spesi.points === 0) ? 'Возможно амбулаторное лечение' : 'Показана госпитализация'
+      ''
     );
 
-    copyLines.push('PESI: ' + pesi.score + ' баллов, класс ' + pesi.class + ', летальность ' + pesi.mortality);
-    copyLines.push('sPESI: ' + spesi.points + ' баллов — ' + spesi.risk);
+    copyLines.push('PESI: ' + pesi.score + ' ' + pluralizeBalls(pesi.score) + ', класс ' + pesi.class + ' (' + pesi.classWord + ' риск 30‑дневной смертности): ' + pesi.mortality);
+    copyLines.push('sPESI: ' + spesi.points + ' ' + pluralizeBalls(spesi.points) + ' — ' + spesi.risk.toLowerCase() + ' 30‑дневной смертности: ' + spesi.mortality);
   }
 
   // --- Wells ---
@@ -2552,36 +2658,53 @@ function calculate() {
       '</div>';
 
     var wellsIsAlarm = (wR3.risk === 'high' || wR2.likely);
+    // Если двухуровневая оценка выше трёхуровневой (5–6 баллов), в заголовке — «ТЭЛА вероятна»
+    var wellsHeadline = (wR2.likely && wR3.risk !== 'high') ? 'ТЭЛА вероятна' : wR3.label;
+    var wellsCardRisk = wR2.likely ? 'high' : wR3.risk;
+    var wellsAge = parseNum('age');
     var wellsHint = '';
 
     if (wellsIsAlarm) {
-      wellsHint = 'Показана КТ-ангиопульмонография без предварительного определения D-димера.';
+      wellsHint = 'Согласно КР РФ «ТЭЛА» 2026 рекомендована КТ-ангиопульмонография без предварительного определения D-димера.';
     } else {
-      var wellsAge = parseNum('age');
       if (wellsAge !== null && wellsAge > 50) {
         wellsHint = 'Определить D-димер (предпочтительно высокочувствительным методом). ' +
           'Возрастной порог: ' + (wellsAge * 10) + ' мкг/л. ' +
           'При отрицательном результате ТЭЛА может быть исключена. ' +
-          'При положительном — показана КТ-ангиопульмонография.';
+          'При положительном — согласно КР рекомендована КТ-ангиопульмонография.';
       } else {
         wellsHint = 'Определить D-димер (предпочтительно высокочувствительным методом). ' +
           'При отрицательном результате ТЭЛА может быть исключена. ' +
-          'При положительном — показана КТ-ангиопульмонография.';
+          'При положительном — согласно КР рекомендована КТ-ангиопульмонография.';
       }
     }
 
-    resultsHTML += makeResultCard(
+    var wellsYearsCopy = '';
+    if (telaDdimer) {
+      wellsDetails += telaDdimer.detailsLine;
+      wellsHint = telaDdimer.hintForScale('Wells', wellsIsAlarm);
+      if (!telaDdimer.anyAlarm) {
+        var wellsYears = buildYearsAssessment(dDimer);
+        wellsDetails += wellsYears.detailsLine;
+        wellsYearsCopy = wellsYears.sentence;
+      }
+    }
+
+    telaRow2HTML += makeResultCard(
       'Wells — вероятность ТЭЛА',
       wellsScoreFormatted + ' ' + pluralizeBallsWells(wellsScore),
-      wR3.label,
-      wR3.risk,
+      wellsHeadline,
+      wellsCardRisk,
       wellsDetails,
       wellsHint
     );
 
     var wellsCopyR2 = wR2.likely ? 'ТЭЛА вероятна' : 'ТЭЛА маловероятна';
     copyLines.push('Wells: ' + wellsScoreFormatted + ' ' + pluralizeBallsWells(wellsScore) +
-      ' — ' + wR3.label.toLowerCase() + '. По двухуровневой модели — ' + wellsCopyR2.toLowerCase() + '.');
+      ' — ' + ((wR2.likely && wR3.risk !== 'high')
+        ? 'ТЭЛА вероятна. По трёхуровневой модели — ' + wR3.label.toLowerCase() + '.'
+        : wR3.label.toLowerCase() + '. По двухуровневой модели — ' + wellsCopyR2 + '.'));
+    if (wellsYearsCopy) copyLines.push('YEARS: ' + wellsYearsCopy);
   }
 
   // --- Revised Geneva ---
@@ -2600,36 +2723,53 @@ function calculate() {
       '</div>';
 
     var genevaIsAlarm = (gR3.risk === 'high' || gR2.likely);
+    // Если двухуровневая оценка выше трёхуровневой (6–10 баллов), в заголовке — «ТЭЛА вероятна»
+    var genevaHeadline = (gR2.likely && gR3.risk !== 'high') ? 'ТЭЛА вероятна' : gR3.label;
+    var genevaCardRisk = gR2.likely ? 'high' : gR3.risk;
+    var genevaAge = parseNum('age');
     var genevaHint = '';
 
     if (genevaIsAlarm) {
-      genevaHint = 'Показана КТ-ангиопульмонография без предварительного определения D-димера.';
+      genevaHint = 'Согласно КР РФ «ТЭЛА» 2026 рекомендована КТ-ангиопульмонография без предварительного определения D-димера.';
     } else {
-      var genevaAge = parseNum('age');
       if (genevaAge !== null && genevaAge > 50) {
         genevaHint = 'Определить D-димер (предпочтительно высокочувствительным методом). ' +
           'Возрастной порог: ' + (genevaAge * 10) + ' мкг/л. ' +
           'При отрицательном результате ТЭЛА может быть исключена. ' +
-          'При положительном — показана КТ-ангиопульмонография.';
+          'При положительном — согласно КР рекомендована КТ-ангиопульмонография.';
       } else {
         genevaHint = 'Определить D-димер (предпочтительно высокочувствительным методом). ' +
           'При отрицательном результате ТЭЛА может быть исключена. ' +
-          'При положительном — показана КТ-ангиопульмонография.';
+          'При положительном — согласно КР рекомендована КТ-ангиопульмонография.';
       }
     }
 
-    resultsHTML += makeResultCard(
+    if (telaDdimer) {
+      genevaDetails += telaDdimer.detailsLine;
+      genevaHint = telaDdimer.hintForScale('Geneva', genevaIsAlarm);
+    }
+
+    telaRow2HTML += makeResultCard(
       'Revised Geneva — вероятность ТЭЛА',
       genevaScore + ' ' + pluralizeBalls(genevaScore),
-      gR3.label,
-      gR3.risk,
+      genevaHeadline,
+      genevaCardRisk,
       genevaDetails,
       genevaHint
     );
 
     var genevaCopyR2 = gR2.likely ? 'ТЭЛА вероятна' : 'ТЭЛА маловероятна';
     copyLines.push('Revised Geneva: ' + genevaScore + ' ' + pluralizeBalls(genevaScore) +
-      ' — ' + gR3.label.toLowerCase() + '. По двухуровневой модели — ' + genevaCopyR2.toLowerCase() + '.');
+      ' — ' + ((gR2.likely && gR3.risk !== 'high')
+        ? 'ТЭЛА вероятна. По трёхуровневой модели — ' + gR3.label.toLowerCase() + '.'
+        : gR3.label.toLowerCase() + '. По двухуровневой модели — ' + genevaCopyR2 + '.'));
+  }
+
+  if (telaRow1HTML) resultsHTML += '<div class="results-tela-row">' + telaRow1HTML + '</div>';
+  if (telaRow2HTML) resultsHTML += '<div class="results-tela-row">' + telaRow2HTML + '</div>';
+
+  if (telaDdimer) {
+    copyLines.push('D-димер: ' + telaDdimer.copyText);
   }
 
   // --- PRECISE-DAPT ---

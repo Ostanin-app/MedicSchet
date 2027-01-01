@@ -664,6 +664,15 @@ select option {
   gap: 14px;
   margin-bottom: 20px;
 }
+/* ТЭЛА: PESI + sPESI в одной строке, Wells + Revised Geneva — следующей.
+   Каждая карточка занимает половину ширины; если карточка в строке одна — на всю ширину. */
+.results-tela-row {
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 14px;
+}
+.results-tela-row:has(> :only-child) { grid-template-columns: 1fr; }
 .result-card {
   border-radius: var(--r);
   overflow: hidden;
@@ -1691,6 +1700,7 @@ body.dark-theme .sidebar-left::-webkit-scrollbar-thumb { background: rgba(255,25
   .scale-cb-grid { grid-template-columns: 1fr; }
   .checkbox-grid { grid-template-columns: 1fr; }
   .grace-results { grid-template-columns: 1fr; }
+  .results-tela-row { grid-template-columns: 1fr; }
 
   header { font-size: 16px; padding: 13px 16px; gap: 8px; flex-wrap: wrap; }
   header > span { flex: 1 1 100%; }

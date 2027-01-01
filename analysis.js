@@ -23,7 +23,8 @@ const OCR_INDICATORS = [
   { keys: ['холестерин-лпвп', 'холестерин лпвп', 'лпвп', 'hdl', 'hdl-c'], field: 'hdl', unitExpected: 'ммоль/л' },
   { keys: ['холестерин-лпнп', 'холестерин лпнп', 'лпнп', 'ldl', 'ldl-c'], field: 'ldl', unitExpected: 'ммоль/л' },
   { keys: ['триглицериды', 'триглецириды', 'тг', 'tg', 'triglycerides'], field: 'tg', unitExpected: 'ммоль/л' },
-  { keys: ['общий холестерин', 'холестерин общий', 'холестерин', 'tchol', 'tc'], field: 'tchol', unitExpected: 'ммоль/л' }
+  { keys: ['общий холестерин', 'холестерин общий', 'холестерин', 'tchol', 'tc'], field: 'tchol', unitExpected: 'ммоль/л' },
+  { keys: ['д-димер', 'д-димера', 'd-димер', 'd-димера', 'd-dimer', 'd dimer'], field: 'd_dimer', unitExpected: 'мкг FEU/мл' }
 ];
 
 // ===================================================
@@ -118,6 +119,11 @@ function parseEMRText(text) {
         (unit.includes('мг/дл') || unit.includes('mg/dl'))) finalValue = numValue * 0.0259;
     if (indicator.field === 'tg' &&
         (unit.includes('мг/дл') || unit.includes('mg/dl'))) finalValue = numValue * 0.0113;
+    // D-димер: приводим к мкг FEU/мл; DDU → FEU (×2), нг/мл и мкг/л → мкг/мл (÷1000)
+    if (indicator.field === 'd_dimer') {
+      if (unit.includes('ddu')) finalValue = finalValue * 2;
+      if (unit.includes('нг/мл') || unit.includes('мкг/л') || unit.includes('ng/ml')) finalValue = finalValue / 1000;
+    }
 
     results.push({
       fieldId: indicator.field,
@@ -155,6 +161,11 @@ function parseEMRText(text) {
                 /мг\/дл|mg\/dl/i.test(cleanText.substring(m.index))) numVal *= 0.0259;
             if (ind2.field === 'tg' &&
                 /мг\/дл|mg\/dl/i.test(cleanText.substring(m.index))) numVal *= 0.0113;
+            if (ind2.field === 'd_dimer') {
+              var dTail = cleanText.substring(m.index, m.index + 80);
+              if (/ddu/i.test(dTail)) numVal *= 2;
+              if (/нг\/мл|мкг\/л|ng\/ml/i.test(dTail)) numVal /= 1000;
+            }
             results.push({
               fieldId: ind2.field,
               value: numVal,
@@ -519,6 +530,7 @@ var FIELD_LABELS = {
   wbc: 'Лейкоциты', ck_total: 'КФК общая', ck_mb: 'КФК-МВ',
   na_measured: 'Натрий', glucose: 'Глюкоза', potassium: 'Калий', magnesium: 'Магний',
   tchol: 'Холестерин', hdl: 'ЛПВП', tg: 'Триглицериды', ldl: 'ЛПНП', hba1c: 'HbA1c',
+  d_dimer: 'D-димер',
   smoking: 'Курение'
 };
 // Русские подписи для чекбоксов состояний (ИИ-ответ).
@@ -545,7 +557,7 @@ var FIELD_UNITS = {
   creatinine: 'мкмоль/л', hb: 'г/л', hct: '%', plt: '×10⁹/л', wbc: '×10⁹/л',
   ck_total: 'Ед/л', ck_mb: 'Ед/л', na_measured: 'ммоль/л', glucose: 'ммоль/л',
   potassium: 'ммоль/л', magnesium: 'ммоль/л', tchol: 'ммоль/л', hdl: 'ммоль/л',
-  tg: 'ммоль/л', ldl: 'ммоль/л', hba1c: '%'
+  tg: 'ммоль/л', ldl: 'ммоль/л', hba1c: '%', d_dimer: 'мкг FEU/мл'
 };
 
 function escapeHtml(s) {
